@@ -4,6 +4,17 @@ Architectural and technical decisions — *why*, not *what*. For implementation 
 
 ---
 
+## 2026-12-17 — Bounded file downloads (D-FILE-DOWNLOAD-1)
+
+Enforce the configured file-size limit on actual bytes in FileManager, not only on caller-supplied
+metadata. Stop and cancel an oversized stream before writing or converting a file (CLS-1, CODE-8).
+Apply one 30-second deadline to the request and its response body; cancel unsuccessful HTTP bodies.
+This shared mechanism covers every FileManager caller, without a provider-specific guard (PLC-2).
+A slow transfer can now return the existing skipped/error result; cache hits and conversions keep
+their existing behavior. This is separate from optional image previews (CODE-6).
+
+---
+
 ## 2026-12-01 — MCP gateway, release 1 (D-MCP-GW-1)
 
 A **connector** is a remote MCP server kept by the toolbox.

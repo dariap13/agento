@@ -5,6 +5,29 @@ import {
   basename, dirname, extname, isAbsolute, join, relative, sep,
 } from 'node:path';
 
+async function readBody(response, limit) {
+  const reader = response.body?.getReader();
+  if (!reader) {
+    const body = Buffer.from(await response.arrayBuffer());
+    if (body.length > limit) throw new Error('File too large');
+    return body;
+  }
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return Buffer.concat(chunks, size);
+      size += value.byteLength;
+      if (size > limit) throw new Error('File too large');
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
 export class ConverterRegistry {
   #converters = new Map();
 
@@ -110,12 +133,13 @@ export class FileManager {
         const existing = await existingResult(dir, localPath, notePath, converter);
         if (existing) return existing;
       }
-      const res = await fetch(url, { headers });
+      const res = await fetch(url, { headers, signal: AbortSignal.timeout(30_000) });
       if (!res.ok) {
+        await res.body?.cancel();
         this.#log('file_manager', 'ERROR', `Download failed: ${filename} HTTP ${res.status}`);
         return { skipped: true, skipReason: `Download failed: HTTP ${res.status}` };
       }
-      const body = Buffer.from(await res.arrayBuffer());
+      const body = await readBody(res, this.#maxFileSize);
       if (!root) {
         // `wx`: an entry the run planted at the name fails the write, it is not followed.
         await writeFile(localPath, body, { flag: 'wx' });

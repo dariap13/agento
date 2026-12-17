@@ -15,7 +15,7 @@ All external files MUST go through FileManager. Direct `fetch` + `writeFile` in 
 Every file download follows a three-step pipeline:
 
 1. **Validate** -- check filename extension against the allowed list and file size against the configured maximum. Rejected files return `{ skipped: true, skipReason: "..." }`.
-2. **Download** -- fetch the file from the URL and write it to disk.
+2. **Download** -- fetch the file with a 30-second deadline, check actual streamed bytes against the configured maximum, then write it to disk. A stream that exceeds the limit is cancelled before a file is written.
 3. **Convert** -- if a converter is registered for the file extension, run it to produce a text-friendly format (e.g., PDF to Markdown, XLSX to CSV). Conversion failures are non-fatal; the original file remains available.
 
 ### Options
